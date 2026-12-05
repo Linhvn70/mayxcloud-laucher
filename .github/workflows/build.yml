@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Setup Java 17
@@ -25,48 +25,42 @@ jobs:
           java-version: "17"
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools"
 
-      - name: Find and extract ZIP
+      - name: Extract source ZIP
         run: |
-          ZIP_FILE=$(find . -maxdepth 1 -type f -iname "*.zip" | head -n 1)
+          ZIP_FILE=$(find . -maxdepth 1 -type f -iname "*.zip" -print -quit)
 
           if [ -z "$ZIP_FILE" ]; then
-            echo "Không tìm thấy file ZIP!"
+            echo "ERROR: No source ZIP found!"
             exit 1
           fi
 
           mkdir -p source
           unzip -o "$ZIP_FILE" -d source
 
-      - name: Locate Gradle project
+      - name: Find Gradle project
         run: |
-          SETTINGS=$(find source -name settings.gradle.kts -o -name settings.gradle | head -n 1)
+          WRAPPER=$(find source -type f -name gradlew -print -quit)
 
-          if [ -z "$SETTINGS" ]; then
-            echo "Không tìm thấy Gradle project!"
+          if [ -z "$WRAPPER" ]; then
+            echo "ERROR: Gradle Wrapper not found!"
             exit 1
           fi
 
-          echo "PROJECT_DIR=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
+          echo "PROJECT_DIR=$(dirname "$WRAPPER")" >> "$GITHUB_ENV"
 
       - name: Build Android APK
         run: |
           cd "$PROJECT_DIR"
-
-          if [ -f "./gradlew" ]; then
-            chmod +x ./gradlew
-            ./gradlew assembleDebug
-          else
-            echo "ZIP chưa có Gradle Wrapper (gradlew)."
-            exit 1
-          fi
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: MayXCloud-Launcher-APK
-          path: |
-            **/build/outputs/apk/**/*.apk
+          path: "source/**/build/outputs/apk/**/*.apk"
           if-no-files-found: error
-          
