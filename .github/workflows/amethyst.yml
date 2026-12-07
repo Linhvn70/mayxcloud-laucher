@@ -1,0 +1,36 @@
+name: Thử build Amethyst
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: AngelAuraMC/Amethyst-Android
+          submodules: recursive
+          path: amethyst
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          build-root-directory: amethyst
+      - name: Build APK
+        run: |
+          cd amethyst
+          chmod +x gradlew scripts/*.sh
+          bash scripts/languagelist_updater.sh
+          ./gradlew --no-daemon --console=plain :app_pojavlauncher:assembleDebug > ../build.log 2>&1 || { grep -E "What went wrong|error:|FAILED|^e: " -A6 ../build.log | head -80; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-log
+          path: build.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: amethyst-debug-apk
+          path: amethyst/app_pojavlauncher/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
